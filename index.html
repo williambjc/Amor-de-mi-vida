@@ -1527,11 +1527,58 @@
         }
       }
       ctx.fillText(line.trim(), 190, y);
-      const a = document.createElement('a');
-      a.download = `boleto-dorado-${serial}.png`;
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-      showToast('📥 Boleto dorado guardado');
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const fileName = `boleto-dorado-${serial}.png`;
+
+      const showPreviewForSave = () => {
+        openModal(`🎟️ Boleto Dorado #${serial}`, `
+          <div class="space-y-3 text-center">
+            <img src="${dataUrl}" alt="Boleto Dorado #${serial}" class="w-full rounded-2xl border-2 border-amber-500 shadow-md" />
+            <p class="text-xs text-burdeos/80 font-medium">
+              En iPhone/Safari: mantén presionada la imagen y toca <strong>"Guardar en Fotos"</strong> (o compártela) 📱💖
+            </p>
+          </div>
+        `);
+      };
+
+      const fallbackAnchorDownload = () => {
+        const a = document.createElement('a');
+        a.download = fileName;
+        a.href = dataUrl;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => document.body.removeChild(a), 150);
+      };
+
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+      // Si el navegador soporta compartir archivos (ideal para iOS Safari)
+      if (canvas.toBlob && navigator.share && isIOS) {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showPreviewForSave();
+            return;
+          }
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: `Boleto Dorado #${serial}` })
+              .then(() => showToast('📥 Boleto listo para guardar'))
+              .catch(() => showPreviewForSave());
+          } else {
+            showPreviewForSave();
+          }
+        }, 'image/png');
+      } else if (isIOS || isSafari) {
+        fallbackAnchorDownload();
+        showPreviewForSave();
+      } else {
+        fallbackAnchorDownload();
+        showToast('📥 Boleto dorado guardado');
+      }
     }
 
     /* =====================================================
